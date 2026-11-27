@@ -1,0 +1,56 @@
+
+# Python environments and cache
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Raw datasets - never commit participant-level data
+dataset/raw/
+dataset/processed/
+dataset/external/
+
+# Trained model binaries and checkpoints
+models/*.joblib
+models/*.pkl
+models/*.pt
+models/*.pth
+models/*.onnx
+models/final/
+models/checkpoints/
+
+# Generated reports and evaluation artifacts
+evaluation/results/
+reports/*.csv
+reports/*.xlsx
+
+# Frontend dependencies and builds
+website/node_modules/
+website/dist/
+
+# IDE and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Sensitive evaluation data and participant-level predictions
+evaluation/
+
+# Generated benchmark results
+models/v2_benchmark/
+models/*.json
+
+# Temporary editor files
+*.swp
+*.swo
+*~

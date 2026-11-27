@@ -1,0 +1,4 @@
+-r requirements.txt
+
+# Optional machine learning experiments
+xgboost>=2.0,<4

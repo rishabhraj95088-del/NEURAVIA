@@ -1,0 +1,5 @@
+-r requirements.txt
+
+# Medical imaging
+nibabel>=5.2,<6
+SimpleITK>=2.3,<3
