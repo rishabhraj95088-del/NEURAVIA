@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react'
+import { apiFetch } from './api';
 import {
   Activity,
   BrainCircuit,
@@ -37,7 +38,6 @@ import {
 } from 'recharts'
 
 import './App.css'
-
 
 // ============================================================
 // CONFIGURATION
@@ -424,7 +424,7 @@ function Assessment({ apiStatus }) {
     setLoading(true)
 
     try {
-      const response = await fetch('/api/predict', {
+      const response = await apiFetch('/api/predict', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -891,6 +891,12 @@ function MRIUploadPanel() {
 
   async function handleUpload(event) {
     event.preventDefault()
+    if (import.meta.env.PROD) {
+      setError(
+        'MRI processing is currently unavailable on the deployed research platform.'
+      )
+      return
+    }
 
     if (!file) {
       setError('Please select an MRI file first.')
@@ -1299,6 +1305,14 @@ function MRIResearch() {
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (import.meta.env.PROD) {
+      setError(
+        'MRI research data is currently unavailable on the deployed platform. Clinical prediction services remain available.'
+      )
+      setLoading(false)
+      return
+    }
+
     let cancelled = false
 
     async function loadMRIData() {
@@ -1757,8 +1771,8 @@ function App() {
     async function loadSystemInfo() {
       try {
         const [healthResponse, infoResponse] = await Promise.all([
-          fetch('/api/health'),
-          fetch('/api/model-info'),
+          apiFetch('/api/health'),
+          apiFetch('/api/model-info'),
         ])
 
         if (!healthResponse.ok || !infoResponse.ok) {
