@@ -1,134 +1,209 @@
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
+from backend.mri_scan_api import router as mri_scan_router
 
-from src.prediction_engine import predict_future_score, load_model
+from backend.mri_api import router as mri_router
+from backend.mri_upload import router as mri_upload_router
+from backend.mri_process_api import router as mri_process_router
+
+from src.clinical.prediction_engine import (
+    predict_progression,
+    load_model,
+    SUPPORTED_HORIZONS,
+    DEFAULT_MODEL,
+)
 
 
-# --------------------------------------------------
-# APPLICATION CONFIGURATION
-# --------------------------------------------------
+# ============================================================
+# APPLICATION
+# ============================================================
 
 app = FastAPI(
     title="NEURAVIA API",
-    description="Clinical Parkinson's research prediction API",
-    version="1.0.0"
+    description=(
+        "Longitudinal Parkinson's research prediction API. "
+        "Research use only."
+    ),
+    version="2.0.0",
 )
 
+# CORS configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
-        "http://127.0.0.1:5173"
+        "http://127.0.0.1:5173",
     ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"]
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
+# Register MRI research endpoints
+app.include_router(mri_router)
+app.include_router(mri_upload_router)
+app.include_router(mri_scan_router)
+app.include_router(mri_process_router)
 
-# --------------------------------------------------
+
+# ============================================================
 # INPUT SCHEMA
-# --------------------------------------------------
+# ============================================================
 
 class PatientInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     baseline_np3tot: float = Field(
         ge=0,
         le=132,
-        description="Baseline MDS-UPDRS Part III score"
+        description="Baseline MDS-UPDRS Part III total score",
+    )
+
+    age_at_visit: Optional[float] = Field(
+        default=None,
+        ge=18,
+        le=120,
+    )
+
+    disease_duration_months: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=1200,
+    )
+
+    np1rtot: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=52,
     )
 
     np2ptot: Optional[float] = Field(
         default=None,
         ge=0,
         le=52,
-        description="Baseline MDS-UPDRS Part II score; optional"
+    )
+
+    np4tot: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=24,
+    )
+
+    mseadlg: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=100,
     )
 
 
-# --------------------------------------------------
-# ROOT ENDPOINT
-# --------------------------------------------------
+# ============================================================
+# HEALTH CHECK
+# ============================================================
 
 @app.get("/")
 def root():
     return {
         "project": "NEURAVIA",
         "status": "running",
-        "version": "1.0.0"
+        "version": "2.0.0",
     }
 
-
-# --------------------------------------------------
-# HEALTH CHECK
-# --------------------------------------------------
 
 @app.get("/health")
 def health():
     try:
-        load_model()
+        for horizon in SUPPORTED_HORIZONS:
+            load_model(horizon, DEFAULT_MODEL)
 
         return {
             "status": "healthy",
             "model_loaded": True,
-            "model_version": "1.0"
+            "supported_horizons": list(SUPPORTED_HORIZONS),
+            "default_model": DEFAULT_MODEL,
+            "version": "2.0.0",
         }
 
     except Exception:
         return {
             "status": "unhealthy",
-            "model_loaded": False
+            "model_loaded": False,
         }
 
 
-# --------------------------------------------------
+# ============================================================
 # MODEL INFORMATION
-# --------------------------------------------------
+# ============================================================
 
 @app.get("/model-info")
 def model_info():
     return {
         "project": "NEURAVIA",
         "dataset": "PPMI",
-        "training_records": 749,
-        "training_participants": 448,
         "algorithm": "Ridge Regression",
-        "model_version": "1.0",
-        "features": [
-            "BASELINE_NP3TOT",
-            "NP2PTOT"
-        ],
-        "prediction_target": "Future MDS-UPDRS Part III score",
-        "prediction_horizon": "Approximately 12 months",
+        "version": "2.0.0",
+        "default_model": DEFAULT_MODEL,
+        "prediction_target": (
+            "Future MDS-UPDRS Part III motor examination score"
+        ),
+        "prediction_horizons": {
+            "24_months": {
+                "training_participants": 106,
+                "mae": 8.8290,
+                "rmse": 11.0042,
+                "r2": 0.2644,
+            },
+            "36_months": {
+                "training_participants": 86,
+                "mae": 9.1260,
+                "rmse": 11.7029,
+                "r2": 0.2686,
+            },
+        },
         "validation": {
-            "method": "Nested participant-level cross-validation",
+            "method": "Participant-level GroupKFold",
             "outer_folds": 5,
-            "participant_mae": 7.343667,
-            "pooled_mae": 7.305881,
-            "rmse": 9.527638,
-            "r2": 0.581413
+            "inner_folds": 4,
+            "independent_external_validation": False,
         },
         "clinical_status": (
-            "Research prototype; not clinically validated "
-            "for individual clinical decisions."
-        )
+            "Research prototype. Not externally validated "
+            "or intended for clinical decisions."
+        ),
     }
 
 
-# --------------------------------------------------
-# CLINICAL PREDICTION
-# --------------------------------------------------
+# ============================================================
+# PREDICTION ENDPOINT
+# ============================================================
 
 @app.post("/predict")
 def predict(patient: PatientInput):
 
+    patient_data = {
+        "BASELINE_NP3TOT": patient.baseline_np3tot,
+        "AGE_AT_VISIT": patient.age_at_visit,
+        "DISEASE_DURATION_MONTHS": patient.disease_duration_months,
+        "NP1RTOT": patient.np1rtot,
+        "NP2PTOT": patient.np2ptot,
+        "NP4TOT": patient.np4tot,
+        "MSEADLG": patient.mseadlg,
+    }
+
     try:
-        result = predict_future_score(
-            baseline_np3tot=patient.baseline_np3tot,
-            np2ptot=patient.np2ptot
-        )
+        result = predict_progression(patient_data)
+
+        for horizon_result in result["predictions"].values():
+            if not horizon_result["prediction_within_scale"]:
+                raise HTTPException(
+                    status_code=500,
+                    detail=(
+                        "The model produced a prediction outside "
+                        "the MDS-UPDRS Part III score range."
+                    ),
+                )
 
         return {
             "status": "success",
@@ -137,20 +212,24 @@ def predict(patient: PatientInput):
                 "Research prototype, not a diagnostic tool.",
                 "Predictions are not guaranteed individual outcomes.",
                 "Not intended for treatment decisions.",
-                "Performance varies across individuals."
-            ]
+                "Not externally validated.",
+                "Prediction horizons are approximate.",
+                "Model MAE describes cohort-level validation error, "
+                "not an individual confidence interval.",
+            ],
         }
 
-    except ValueError as error:
-        from fastapi import HTTPException
+    except HTTPException:
+        raise
+
+    except (ValueError, TypeError) as error:
         raise HTTPException(
             status_code=422,
-            detail=str(error)
+            detail=str(error),
         )
 
     except Exception:
-        from fastapi import HTTPException
         raise HTTPException(
             status_code=500,
-            detail="Prediction failed. Check the backend logs."
+            detail="Prediction failed. Check backend logs.",
         )

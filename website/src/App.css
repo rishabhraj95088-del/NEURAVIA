@@ -1108,3 +1108,464 @@
   .section-subtitle { align-items: flex-start; flex-direction: column; gap: 5px; }
   .method-grid { grid-template-columns: 1fr; }
 }
+
+/* ============================================================
+   MRI RESEARCH DASHBOARD
+   ============================================================ */
+
+.mri-intro-panel {
+  display: flex;
+  align-items: flex-start;
+  gap: 17px;
+  padding: 23px;
+  margin-bottom: 25px;
+}
+
+.mri-intro-icon {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: #8061dc;
+  background: #f0eaff;
+  border-radius: 14px;
+}
+
+.mri-intro-panel h3 {
+  margin: 2px 0 8px;
+  color: var(--text);
+  font-size: 16px;
+}
+
+.mri-intro-panel p {
+  margin: 0 0 13px;
+  color: #777489;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.mri-cohort-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 30px 0 18px;
+}
+
+.mri-cohort-toolbar h3 {
+  margin: 0 0 5px;
+  font-size: 16px;
+  color: var(--text);
+}
+
+.mri-cohort-toolbar p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mri-cohort-buttons {
+  display: flex;
+  gap: 5px;
+  padding: 5px;
+  background: #efedf5;
+  border-radius: 10px;
+}
+
+.mri-cohort-buttons button {
+  border: 0;
+  padding: 10px 15px;
+  border-radius: 7px;
+  background: transparent;
+  color: #777489;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.mri-cohort-buttons button.selected {
+  color: #7555ce;
+  background: #fff;
+  box-shadow: 0 2px 7px #30274a12;
+}
+
+.mri-cohort-buttons button:hover {
+  color: var(--primary);
+}
+
+.mri-metrics {
+  margin-bottom: 25px;
+}
+
+.mri-chart-panel,
+.mri-table-panel {
+  margin-bottom: 25px;
+  padding: 23px;
+}
+
+.mri-chart-wrap {
+  width: 100%;
+  min-width: 0;
+  margin-top: 20px;
+}
+
+.mri-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+.mri-results-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.mri-results-table th {
+  padding: 13px 12px;
+  color: #777489;
+  background: #f8f7fb;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .35px;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+
+.mri-results-table td {
+  padding: 14px 12px;
+  color: #656378;
+  border-bottom: 1px solid #f0eff4;
+}
+
+.mri-results-table td:first-child {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.mri-results-table tbody tr:hover {
+  background: #faf9fd;
+}
+
+.mri-not-significant {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  color: #777489;
+  background: #f0eff4;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.mri-summary-metrics {
+  margin-bottom: 25px;
+}
+
+.mri-loading {
+  min-height: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.mri-loading .spin {
+  color: var(--primary);
+}
+
+.mri-error {
+  margin: 20px 0;
+}
+
+@media (max-width: 700px) {
+  .mri-intro-panel {
+    padding: 17px;
+  }
+
+  .mri-cohort-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .mri-cohort-buttons {
+    width: 100%;
+  }
+
+  .mri-cohort-buttons button {
+    flex: 1;
+    padding: 10px 8px;
+  }
+
+  .mri-chart-panel,
+  .mri-table-panel {
+    padding: 15px;
+  }
+
+  .mri-results-table {
+    font-size: 11px;
+  }
+
+  .mri-results-table th,
+  .mri-results-table td {
+    padding: 11px 9px;
+  }
+}
+
+/* NEURAVIA Individual MRI Upload */
+
+.mri-upload-panel {
+  margin: 25px 0;
+  padding: 25px;
+}
+
+.mri-upload-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+
+.mri-upload-heading h3 {
+  margin: 14px 0 8px;
+  color: var(--text);
+}
+
+.mri-upload-heading p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.mri-upload-form {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.mri-upload-form label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mri-upload-form input {
+  padding: 14px;
+  border: 1px dashed #c9c5da;
+  border-radius: 10px;
+  width: 100%;
+}
+
+.mri-upload-form button {
+  width: fit-content;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 9px;
+  background: var(--primary);
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mri-upload-form button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.mri-upload-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  margin-top: 20px;
+  border-radius: 9px;
+  background: #f3f1fa;
+  font-size: 13px;
+}
+
+.mri-upload-status.success {
+  background: #edf8f1;
+  color: #217a48;
+}
+
+.mri-upload-status.failed {
+  background: #fff0f0;
+  color: #b42318;
+}
+
+.mri-patient-results {
+  margin-top: 28px;
+}
+
+.mri-patient-results h4 {
+  margin: 25px 0 14px;
+}
+
+.mri-result-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin: 20px 0;
+}
+
+.mri-qc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mri-qc-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px;
+  background: #f8f7fb;
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+.mri-upload-warning {
+  margin-top: 22px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.mri-scan-id {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+@media (max-width: 700px) {
+  .mri-upload-panel {
+    padding: 17px;
+  }
+
+  .mri-result-summary,
+  .mri-qc-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .mri-upload-form button {
+    width: 100%;
+  }
+}
+
+/* MRI hemisphere comparison layout fix */
+
+.mri-hemisphere-panel {
+  display: block;
+  width: 100%;
+  height: auto !important;
+  min-height: 0;
+  overflow: visible;
+  margin-bottom: 28px;
+}
+
+.mri-hemisphere-panel .mri-hemisphere-chart {
+  display: block;
+  width: 100%;
+  height: 440px !important;
+  min-height: 440px;
+  max-height: none;
+  overflow: visible;
+  margin-top: 16px;
+}
+
+.mri-hemisphere-panel .recharts-responsive-container {
+  min-height: 440px;
+}
+
+.mri-hemisphere-panel .recharts-legend-wrapper {
+  padding-bottom: 12px;
+}
+
+.mri-hemisphere-panel .recharts-tooltip-wrapper {
+  z-index: 10;
+}
+
+.mri-hemisphere-panel + .mri-table-scroll {
+  display: block;
+  position: relative;
+  clear: both;
+  width: 100%;
+  margin-top: 28px;
+  margin-bottom: 24px;
+  overflow-x: auto;
+}
+
+.mri-hemisphere-panel + .mri-table-scroll table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.mri-hemisphere-panel + .mri-table-scroll th,
+.mri-hemisphere-panel + .mri-table-scroll td {
+  padding: 15px;
+  text-align: left;
+}
+
+.mri-hemisphere-panel + .mri-table-scroll th {
+  white-space: nowrap;
+}
+
+.mri-hemisphere-panel + .mri-table-scroll td {
+  white-space: nowrap;
+}
+
+
+
+/* Final fix: prevent MRI hemisphere chart from overlapping its table */
+.mri-hemisphere-panel .mri-hemisphere-chart {
+  height: 588px !important;
+  min-height: 588px !important;
+  max-height: none !important;
+  overflow: visible;
+}
+
+.mri-hemisphere-panel .recharts-responsive-container {
+  height: 588px !important;
+  min-height: 588px !important;
+}
+
+.mri-hemisphere-panel + .mri-table-scroll {
+  margin-top: 32px;
+  clear: both;
+}
+
+/* Fix: adjusted regional effects chart */
+.mri-chart-panel .mri-chart-wrap {
+  width: 100%;
+  height: 590px !important;
+  min-height: 590px;
+  max-height: none;
+  overflow: hidden;
+  margin-top: 20px;
+}
+
+.mri-chart-panel .recharts-responsive-container {
+  width: 100% !important;
+  height: 590px !important;
+  min-height: 590px;
+}
+
+.mri-chart-panel {
+  height: auto !important;
+  min-height: 0;
+  overflow: hidden;
+  margin-bottom: 28px;
+}
+
+.mri-table-panel {
+  position: relative;
+  clear: both;
+  width: 100%;
+  height: auto !important;
+  margin-top: 28px;
+}

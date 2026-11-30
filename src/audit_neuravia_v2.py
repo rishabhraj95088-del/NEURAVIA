@@ -1,5 +1,6 @@
 import pandas as pd
 import numpy as np
+from project_config import get_raw_data_file
 
 V1 = pd.read_csv(
     "dataset/processed/neuravia_longitudinal_dataset_v1.csv"
@@ -115,8 +116,6 @@ for col, (minimum, maximum) in ranges.items():
 
 # 6. Epworth total verification
 print("\n6. EPWORTH TOTAL VALIDATION")
-
-from project_config import get_raw_data_file
 
 epworth = pd.read_csv(
     get_raw_data_file("Epworth_Sleepiness_Scale_24Nov2026.csv")

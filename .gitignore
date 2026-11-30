@@ -54,3 +54,31 @@ models/*.json
 *.swp
 *.swo
 *~
+
+# NEURAVIA research data - never upload
+dataset/
+models/
+tools/
+reports/
+
+# Medical imaging and research artifacts
+*.nii
+*.nii.gz
+*.mgh
+*.mgz
+*.npy
+*.npz
+*.joblib
+*.sif
+
+# Local backups and Windows metadata
+*.backup
+*:Zone.Identifier
+
+# Local environments and temporary files
+apptainer_cache/
+apptainer_tmp/
+
+# All local model artifacts, predictions and evaluation outputs
+models/
+src/imaging/analyze_neurocon_mri_v1_backup.py
