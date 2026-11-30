@@ -20,7 +20,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "https://YOUR-NETLIFY-SITE.netlify.app",
+        "https://neauravia.netlify.app/",
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST"],
