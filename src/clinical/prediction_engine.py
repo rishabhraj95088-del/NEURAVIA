@@ -14,13 +14,25 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 MODEL_DIR = PROJECT_ROOT / "models" / "final" / "enriched"
 
-SUPPORTED_HORIZONS = (24, 36)
+SUPPORTED_HORIZONS = (12, 24, 36)
 
 # Default deployment configuration.
 DEFAULT_MODEL = "baseline_total"
 
 # Evaluated alternatives retained for experimentation.
 MODEL_CONFIG = {
+    12: {
+        "baseline_total": {
+            "path": PROJECT_ROOT / "models" / "final" / "neuravia_final_model.joblib",
+            "features": [
+                "BASELINE_NP3TOT",
+                "NP2PTOT",
+            ],
+            "evaluation_mae": 7.343667,
+            "participants": 448,
+        },
+    },
+
     24: {
         "baseline_total": {
             "path": MODEL_DIR / "neuravia_24m_baseline_total.joblib",
@@ -236,6 +248,7 @@ def predict_progression(
 
     if model_variants is None:
         model_variants = {
+            12: DEFAULT_MODEL,
             24: DEFAULT_MODEL,
             36: DEFAULT_MODEL,
         }

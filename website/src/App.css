@@ -1569,3 +1569,503 @@
   height: auto !important;
   margin-top: 28px;
 }
+
+/* ============================================================
+   NEUROCON CLASSIFIER
+   ============================================================ */
+
+.neurocon-layout {
+  grid-template-columns: 1.2fr 0.8fr;
+  align-items: start;
+}
+
+.neurocon-demographics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.neurocon-feature-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 25px 0 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.neurocon-feature-heading h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.neurocon-feature-heading span {
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.neurocon-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 15px;
+  margin-top: 18px;
+}
+
+.neurocon-feature-grid .field-group {
+  min-width: 0;
+}
+
+.neurocon-feature-grid input,
+.field-group select {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #e8e5ef;
+  border-radius: 8px;
+  background: #fcfbfe;
+  color: #38364b;
+  font-size: 12px;
+  outline: none;
+}
+
+.neurocon-feature-grid input:focus,
+.field-group select:focus {
+  border-color: #9a7ce1;
+  box-shadow: 0 0 0 3px #9674e31a;
+}
+
+.neurocon-predicted-label {
+  margin: 12px 0;
+  color: var(--primary-dark);
+  font: 800 25px 'Plus Jakarta Sans', sans-serif;
+}
+
+.neurocon-probability {
+  margin: 22px 0;
+}
+
+.neurocon-probability > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 9px;
+}
+
+.neurocon-probability span {
+  color: #858195;
+  font-size: 11px;
+}
+
+.neurocon-probability strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.neurocon-probability-track {
+  width: 100%;
+  height: 9px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #efedf5;
+}
+
+.neurocon-probability-fill,
+.neurocon-control-fill {
+  height: 100%;
+  border-radius: inherit;
+  transition: width .3s ease;
+}
+
+.neurocon-probability-fill {
+  background: linear-gradient(90deg, #9475e5, #7050c8);
+}
+
+.neurocon-control-fill {
+  background: linear-gradient(90deg, #63b99a, #339a79);
+}
+
+@media (max-width: 900px) {
+  .neurocon-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .neurocon-feature-grid,
+  .neurocon-demographics {
+    grid-template-columns: 1fr;
+  }
+
+  .neurocon-layout .form-panel,
+  .neurocon-layout .result-panel {
+    padding: 17px;
+  }
+}
+
+/* ==========================================
+   PATIENT MANAGEMENT
+========================================== */
+
+.patient-management {
+  display: grid;
+  gap: 16px;
+}
+
+.patient-auth-panel,
+.patient-registration,
+.patient-profile {
+  max-width: 900px;
+}
+
+.patient-form {
+  max-width: 520px;
+}
+
+.patient-form .field-group input {
+  box-sizing: border-box;
+}
+
+.patient-toolbar,
+.patient-user-info,
+.patient-directory-heading,
+.patient-directory-actions,
+.patient-profile-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.patient-user-info {
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.patient-user-info h3,
+.patient-directory-heading h3,
+.patient-profile-heading h3 {
+  margin: 0;
+  color: #39374e;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.patient-user-info p,
+.patient-directory-heading p,
+.patient-profile-heading p {
+  margin: 5px 0 0;
+  color: #9996a8;
+  font-size: 10px;
+}
+
+.patient-secondary-button,
+.patient-back-button,
+.patient-view-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid #e8e5ef;
+  border-radius: 8px;
+  background: white;
+  color: #63528f;
+  padding: 10px 13px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.patient-secondary-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.patient-add-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.patient-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.patient-message svg {
+  flex-shrink: 0;
+}
+
+.patient-success {
+  color: #267b5d;
+  background: #edf8f2;
+  border: 1px solid #d3eddf;
+}
+
+.patient-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.patient-stat-card {
+  display: grid;
+  gap: 8px;
+}
+
+.patient-stat-card svg {
+  color: #8060d3;
+}
+
+.patient-stat-card span {
+  color: #9996a8;
+  font-size: 10px;
+}
+
+.patient-stat-card strong {
+  color: #39374e;
+  font-size: 23px;
+}
+
+.patient-directory-heading {
+  margin-bottom: 20px;
+}
+
+.patient-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  height: 44px;
+  border: 1px solid #e8e5ef;
+  border-radius: 8px;
+  background: #fcfbfe;
+  color: #9996a8;
+  margin-bottom: 18px;
+}
+
+.patient-search input {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #38364b;
+  font-size: 11px;
+}
+
+.patient-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.patient-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 11px;
+}
+
+.patient-table th {
+  padding: 12px 10px;
+  color: #898598;
+  background: #faf9fc;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.patient-table td {
+  padding: 14px 10px;
+  border-bottom: 1px solid #f0eef4;
+  color: #555268;
+  white-space: nowrap;
+}
+
+.patient-view-button {
+  padding: 7px 10px;
+}
+
+.patient-empty,
+.patient-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 35px 15px;
+  color: #9996a8;
+  text-align: center;
+  font-size: 11px;
+}
+
+.patient-empty h3 {
+  margin: 0;
+  color: #39374e;
+  font-size: 13px;
+}
+
+.patient-empty p {
+  margin: 0;
+}
+
+.patient-directory-footer {
+  margin: 15px 0 0;
+  color: #9996a8;
+  font-size: 10px;
+}
+
+.patient-form-grid,
+.patient-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+}
+
+.patient-back-button {
+  margin-bottom: 22px;
+}
+
+.patient-profile-heading {
+  justify-content: flex-start;
+  margin-bottom: 24px;
+}
+
+.patient-profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  background: #f0eaff;
+  color: #8060d3;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.patient-details-grid {
+  border-top: 1px solid #f0eef4;
+  padding-top: 18px;
+}
+
+.patient-details-grid > div {
+  display: grid;
+  gap: 7px;
+  padding: 12px 0;
+  min-width: 0;
+}
+
+.patient-details-grid span {
+  color: #9996a8;
+  font-size: 10px;
+}
+
+.patient-details-grid strong {
+  color: #454257;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.patient-loading {
+  flex-direction: row;
+}
+
+.patient-loading p {
+  margin: 0;
+}
+
+.spin {
+  animation: patient-spin 1s linear infinite;
+}
+
+@keyframes patient-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 650px) {
+  .patient-toolbar,
+  .patient-directory-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .patient-directory-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .patient-form-grid,
+  .patient-details-grid,
+  .patient-stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .patient-auth-panel,
+  .patient-registration,
+  .patient-profile {
+    padding: 17px;
+  }
+
+  .patient-directory {
+    padding: 15px;
+  }
+
+  .patient-search input {
+    font-size: 10px;
+  }
+}
+
+
+/* Unified patient analysis */
+.progression-report {
+  margin-top: 24px;
+}
+
+.progression-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.progression-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.progression-table th,
+.progression-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-color, #e8e6ef);
+}
+
+.progression-table thead th {
+  font-weight: 700;
+}
+
+.progression-table tbody th {
+  font-weight: 600;
+}
+
+.mri-integration-note {
+  margin: 28px 0 18px;
+  padding: 22px;
+}
+
+.mri-integration-note h3 {
+  margin-top: 0;
+}
+
+.mri-integration-note p {
+  line-height: 1.7;
+}

@@ -82,3 +82,20 @@ apptainer_tmp/
 # All local model artifacts, predictions and evaluation outputs
 models/
 src/imaging/analyze_neurocon_mri_v1_backup.py
+.jwt_secret
+
+# Local production data and database backups
+/data/
+/backups/
+*.db
+*.sqlite
+*.sqlite3
+
+# Temporary and dated backup files
+/Untitled-1.txt
+backend/main.py.backup_*
+backend/patient_api.py.pre_assessment_backup
+website/src/*.before_*
+website/src/*.backup_*
+website/src/*.pre_*
+website/src/components/*.pre_*

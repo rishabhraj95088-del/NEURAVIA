@@ -1,4 +1,3 @@
-
 from pathlib import Path
 from uuid import UUID
 import csv
@@ -7,11 +6,14 @@ import math
 
 from fastapi import APIRouter, HTTPException
 
+from src.imaging.extract_uploaded_mri_features import extract_features
+
 router = APIRouter(prefix="/mri", tags=["MRI Scan Results"])
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 
 UPLOAD_DIR = ROOT_DIR / "dataset" / "uploads" / "mri"
+
 RESULTS_DIR = (
     ROOT_DIR
     / "dataset"
@@ -107,6 +109,12 @@ def get_scan_results(scan_id: str):
         qc = read_single_csv_row(result_dir / "qc.csv")
         volumes = read_single_csv_row(result_dir / "volumes.csv")
 
+        # Extract the exact 32 normalized features used during model training.
+        mri_features = extract_features(result_dir / "volumes.csv")
+
+        if len(mri_features) != 32:
+            raise ValueError("Expected exactly 32 normalized MRI features.")
+
         return {
             "status": "success",
             "scan_id": safe_id,
@@ -119,12 +127,14 @@ def get_scan_results(scan_id: str):
             "quality_control": qc,
             "regional_volumes": volumes,
             "regional_volume_count": len(volumes),
+            "mri_features": mri_features,
+            "mri_feature_count": len(mri_features),
             "limitations": report.get("limitations", []),
             "finished_at": report.get("finished_at"),
         }
 
-    except (ValueError, KeyError, TypeError, OSError, json.JSONDecodeError):
+    except (ValueError, KeyError, TypeError, OSError, json.JSONDecodeError) as exc:
         raise HTTPException(
             status_code=500,
-            detail="Unable to read valid MRI processing results.",
+            detail=f"Unable to read valid MRI processing results: {exc}",
         )

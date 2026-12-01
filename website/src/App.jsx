@@ -1,6 +1,8 @@
 
 import { useEffect, useState } from 'react'
 import { apiFetch } from './api';
+import NeuroConClassifier from './components/NeuroConClassifier';
+import PatientManagement from './components/PatientManagement';
 import {
   Activity,
   BrainCircuit,
@@ -55,8 +57,7 @@ const benchmarkData = HORIZON_METRICS.map((item) => ({
 
 const navigation = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'assessment', label: 'Patient Assessment', icon: ClipboardPlus },
-  { id: 'mri', label: 'MRI Research', icon: Microscope },
+  { id: 'prediction', label: 'Prediction', icon: BrainCircuit },
   { id: 'insights', label: 'Model Insights', icon: ChartNoAxesCombined },
   { id: 'about', label: 'About NEURAVIA', icon: Info },
 ]
@@ -400,6 +401,12 @@ function PredictionCard({ prediction, title }) {
 
 function Assessment({ apiStatus }) {
   const [partThree, setPartThree] = useState('36')
+  const [partTwo, setPartTwo] = useState('')
+  const [age, setAge] = useState('')
+  const [diseaseDuration, setDiseaseDuration] = useState('')
+  const [partOne, setPartOne] = useState('')
+  const [partFour, setPartFour] = useState('')
+  const [adl, setAdl] = useState('')
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -421,6 +428,32 @@ function Assessment({ apiStatus }) {
       return
     }
 
+    if (partTwo.trim() !== '') {
+      const score = Number(partTwo)
+      if (!Number.isFinite(score) || score < 0 || score > 52) {
+        setError('Enter a valid Part II score between 0 and 52.')
+        return
+      }
+    }
+
+    const optionalInputs = [
+      ['Age', age, 18, 120],
+      ['Disease duration', diseaseDuration, 0, 1200],
+      ['Part I score', partOne, 0, 52],
+      ['Part IV score', partFour, 0, 24],
+      ['ADL score', adl, 0, 100],
+    ]
+
+    for (const [label, value, min, max] of optionalInputs) {
+      if (value.trim() === '') continue
+
+      const number = Number(value)
+      if (!Number.isFinite(number) || number < min || number > max) {
+        setError(`Enter a valid ${label} between ${min} and ${max}.`)
+        return
+      }
+    }
+
     setLoading(true)
 
     try {
@@ -431,6 +464,14 @@ function Assessment({ apiStatus }) {
         },
         body: JSON.stringify({
           baseline_np3tot: baseline,
+          ...(partTwo.trim() !== '' ? { np2ptot: Number(partTwo) } : {}),
+          ...(age.trim() !== '' ? { age_at_visit: Number(age) } : {}),
+          ...(diseaseDuration.trim() !== ''
+            ? { disease_duration_months: Number(diseaseDuration) }
+            : {}),
+          ...(partOne.trim() !== '' ? { np1rtot: Number(partOne) } : {}),
+          ...(partFour.trim() !== '' ? { np4tot: Number(partFour) } : {}),
+          ...(adl.trim() !== '' ? { mseadlg: Number(adl) } : {}),
         }),
       })
 
@@ -445,6 +486,7 @@ function Assessment({ apiStatus }) {
       }
 
       if (
+        !data.predictions?.['12_months'] ||
         !data.predictions?.['24_months'] ||
         !data.predictions?.['36_months']
       ) {
@@ -470,6 +512,10 @@ function Assessment({ apiStatus }) {
           score: result.baseline_score,
         },
         {
+          time: '12 Months',
+          score: predictions['12_months'].predicted_score,
+        },
+        {
           time: '24 Months',
           score: predictions['24_months'].predicted_score,
         },
@@ -485,7 +531,7 @@ function Assessment({ apiStatus }) {
       <SectionHeading
         eyebrow="LONGITUDINAL RESEARCH INPUT"
         title="Patient assessment"
-        description="Enter baseline motor examination data to estimate future scores."
+        description="Submit one baseline assessment to generate 12-, 24- and 36-month estimates."
       />
 
       <div className="assessment-layout">
@@ -496,7 +542,7 @@ function Assessment({ apiStatus }) {
             </div>
             <div>
               <h3>Baseline assessment</h3>
-              <p>Enter the participant's baseline motor examination score.</p>
+              <p>Enter the participant's baseline motor examination scores.</p>
             </div>
           </div>
 
@@ -521,6 +567,98 @@ function Assessment({ apiStatus }) {
                 value={partThree}
                 onChange={(event) => setPartThree(event.target.value)}
                 placeholder="e.g. 36"
+              />
+            </div>
+
+            <div className="field-group">
+              <label htmlFor="np2">MDS-UPDRS Part II total (optional)</label>
+              <p className="field-help">
+                Daily living experiences · Range: 0–52
+              </p>
+              <input
+                id="np2"
+                type="number"
+                min="0"
+                max="52"
+                step="1"
+                value={partTwo}
+                onChange={(event) => setPartTwo(event.target.value)}
+                placeholder="Enter if available"
+              />
+            </div>
+
+            <div className="field-group">
+              <label htmlFor="age">Age at assessment (optional)</label>
+              <p className="field-help">Participant age · Range: 18–120 years</p>
+              <input
+                id="age"
+                type="number"
+                min="18"
+                max="120"
+                step="1"
+                value={age}
+                onChange={(event) => setAge(event.target.value)}
+                placeholder="e.g. 62"
+              />
+            </div>
+
+            <div className="field-group">
+              <label htmlFor="duration">Disease duration (optional)</label>
+              <p className="field-help">Months since disease onset · Range: 0–1200</p>
+              <input
+                id="duration"
+                type="number"
+                min="0"
+                max="1200"
+                step="1"
+                value={diseaseDuration}
+                onChange={(event) => setDiseaseDuration(event.target.value)}
+                placeholder="e.g. 48"
+              />
+            </div>
+
+            <div className="field-group">
+              <label htmlFor="np1">MDS-UPDRS Part I total (optional)</label>
+              <p className="field-help">Non-motor experiences of daily living · Range: 0–52</p>
+              <input
+                id="np1"
+                type="number"
+                min="0"
+                max="52"
+                step="1"
+                value={partOne}
+                onChange={(event) => setPartOne(event.target.value)}
+                placeholder="Enter if available"
+              />
+            </div>
+
+            <div className="field-group">
+              <label htmlFor="np4">MDS-UPDRS Part IV total (optional)</label>
+              <p className="field-help">Motor complications · Range: 0–24</p>
+              <input
+                id="np4"
+                type="number"
+                min="0"
+                max="24"
+                step="1"
+                value={partFour}
+                onChange={(event) => setPartFour(event.target.value)}
+                placeholder="Enter if available"
+              />
+            </div>
+
+            <div className="field-group">
+              <label htmlFor="adl">Schwab & England ADL score (optional)</label>
+              <p className="field-help">Activities of daily living · Range: 0–100</p>
+              <input
+                id="adl"
+                type="number"
+                min="0"
+                max="100"
+                step="1"
+                value={adl}
+                onChange={(event) => setAdl(event.target.value)}
+                placeholder="e.g. 80"
               />
             </div>
 
@@ -570,13 +708,13 @@ function Assessment({ apiStatus }) {
               <h3>Prediction results</h3>
 
               <p>
-                Your 24-month and 36-month model estimates will appear
-                here after you submit a baseline assessment.
+                Your 12-month, 24-month and 36-month estimates will appear
+                here after you submit one baseline assessment.
               </p>
 
               <div className="result-hint">
                 <Clock3 size={15} />
-                Prediction horizons: 24 and 36 months
+                Prediction horizons: 12, 24 and 36 months
               </div>
             </div>
           ) : (
@@ -596,7 +734,7 @@ function Assessment({ apiStatus }) {
 
               <div className="result-hint">
                 <CheckCircle2 size={15} />
-                Both prediction horizons calculated
+                All three prediction horizons calculated
               </div>
             </div>
           )}
@@ -610,17 +748,49 @@ function Assessment({ apiStatus }) {
             <span>Baseline versus estimated future scores</span>
           </div>
 
-          <div className="assessment-layout">
-            <PredictionCard
-              title="24-month prediction"
-              prediction={predictions['24_months']}
-            />
+          <section className="panel progression-report">
+            <div className="panel-heading">
+              <div>
+                <h3>Unified clinical progression report</h3>
+                <p>Baseline and estimated future motor scores</p>
+              </div>
+            </div>
 
-            <PredictionCard
-              title="36-month prediction"
-              prediction={predictions['36_months']}
-            />
-          </div>
+            <div className="progression-table-wrap">
+              <table className="progression-table">
+                <thead>
+                  <tr>
+                    <th>Assessment period</th>
+                    <th>Estimated Part III score</th>
+                    <th>Change from baseline</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th>Baseline</th>
+                    <td>{Number(result.baseline_score).toFixed(2)}</td>
+                    <td>Reference</td>
+                  </tr>
+                  {[
+                    ['12 Months', '12_months'],
+                    ['24 Months', '24_months'],
+                    ['36 Months', '36_months'],
+                  ].map(([label, key]) => {
+                    const score = Number(predictions[key].predicted_score)
+                    const change = score - Number(result.baseline_score)
+
+                    return (
+                      <tr key={key}>
+                        <th>{label}</th>
+                        <td>{score.toFixed(2)}</td>
+                        <td>{change > 0 ? '+' : ''}{change.toFixed(2)} points</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
 
           <section className="panel insights-panel">
             <div className="panel-heading">
@@ -685,6 +855,72 @@ function Assessment({ apiStatus }) {
               The connecting line is a visual guide between the three
               estimates. It does not represent a separately trained
               continuous-time progression model.
+            </p>
+          </section>
+
+          <section className="panel progression-report">
+            <div className="panel-heading">
+              <div>
+                <h3>Baseline vs clinical-enriched models</h3>
+                <p>Comparison of baseline and additional clinical features</p>
+              </div>
+            </div>
+
+            <div className="progression-table-wrap">
+              <table className="progression-table">
+                <thead>
+                  <tr>
+                    <th>Horizon</th>
+                    <th>Model</th>
+                    <th>Predicted score</th>
+                    <th>Evaluation MAE</th>
+                    <th>Training participants</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ['24 Months', '24_months'],
+                    ['36 Months', '36_months'],
+                  ].flatMap(([label, key]) => [
+                    {
+                      label,
+                      name: 'Baseline',
+                      data: predictions[key],
+                      id: `${key}-baseline`,
+                    },
+                    {
+                      label,
+                      name: 'Clinical-enriched',
+                      data: result.clinical_enriched_predictions?.[key],
+                      id: `${key}-enriched`,
+                    },
+                  ]).map((item) => (
+                    <tr key={item.id}>
+                      <th>{item.label}</th>
+                      <td>{item.name}</td>
+                      <td>
+                        {item.data?.predicted_score != null
+                          ? Number(item.data.predicted_score).toFixed(2)
+                          : 'Unavailable'}
+                      </td>
+                      <td>
+                        {item.data?.evaluation_mae != null
+                          ? Number(item.data.evaluation_mae).toFixed(2)
+                          : 'N/A'}
+                      </td>
+                      <td>{item.data?.training_participants ?? 'N/A'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <p className="chart-note">
+              Clinical-enriched predictions are experimental comparisons.
+              Historical MAE represents average cohort-level error, not an
+              individual confidence interval. These models have not
+              demonstrated statistically significant improvement over
+              baseline models.
             </p>
           </section>
 
@@ -1648,6 +1884,62 @@ function MRIResearch() {
 
 
 // ============================================================
+// UNIFIED PREDICTION WORKSPACE
+// ============================================================
+
+function Prediction({ apiStatus }) {
+  const [section, setSection] = useState('patient')
+
+  const sections = [
+    { id: 'patient', label: 'Patient Information' },
+    { id: 'analysis', label: 'Unified Patient Analysis' },
+  ]
+
+  return (
+    <>
+      <SectionHeading
+        eyebrow="PARKINSON'S RESEARCH WORKSPACE"
+        title="Patient Analysis"
+        description="Patient information, clinical progression and MRI analysis in one workspace."
+      />
+
+      <div className="mri-cohort-toolbar prediction-toolbar">
+        <div>
+          <h3>Patient analysis workflow</h3>
+          <p>Select a workspace to continue.</p>
+        </div>
+
+        <div className="mri-cohort-buttons prediction-tabs">
+          {sections.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={section === item.id ? 'selected' : ''}
+              aria-pressed={section === item.id}
+              onClick={() => setSection(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {section === 'patient' && <PatientManagement />}
+
+      {section === 'analysis' && (
+        <>
+          <Assessment apiStatus={apiStatus} />
+
+
+          <NeuroConClassifier />
+        </>
+      )}
+    </>
+  )
+}
+
+
+// ============================================================
 // ABOUT
 // ============================================================
 
@@ -1810,8 +2102,7 @@ function App() {
 
   const pageTitles = {
     dashboard: 'Dashboard',
-    assessment: 'Patient Assessment',
-    mri: 'MRI Research',
+    prediction: 'Prediction',
     insights: 'Model Insights',
     about: 'About NEURAVIA',
   }
@@ -1946,11 +2237,9 @@ function App() {
             />
           )}
 
-          {activePage === 'assessment' && (
-            <Assessment apiStatus={apiStatus} />
+          {activePage === 'prediction' && (
+            <Prediction apiStatus={apiStatus} />
           )}
-
-          {activePage === 'mri' && <MRIResearch />}
 
           {activePage === 'insights' && <Insights />}
 
