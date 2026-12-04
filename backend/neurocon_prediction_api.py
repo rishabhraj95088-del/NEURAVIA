@@ -8,8 +8,15 @@ import math
 import joblib
 import pandas as pd
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
+from sqlalchemy import select, desc
+from sqlalchemy.orm import Session
+
+from backend.auth import require_roles
+from backend.database import get_db
+from backend.models import NeuroConPrediction, User
+from backend.patient_api import get_authorized_patient
 
 
 # --------------------------------------------------
@@ -50,6 +57,8 @@ if len(MRI_FEATURES) != 32:
 # --------------------------------------------------
 
 class NeuroConPredictionInput(BaseModel):
+
+    patient_id: int = Field(gt=0)
 
     model_type: Literal["combined", "mri_only"] = "combined"
 
@@ -97,7 +106,14 @@ def load_neurocon_model(model_type: str):
 # --------------------------------------------------
 
 @router.post("/predict")
-def predict_neurocon(data: NeuroConPredictionInput):
+def predict_neurocon(
+    data: NeuroConPredictionInput,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "doctor")),
+):
+
+    # Verify patient access before processing the prediction.
+    get_authorized_patient(data.patient_id, current_user, db)
 
     # Validate MRI feature names.
     received_features = set(data.mri_features.keys())
@@ -197,10 +213,30 @@ def predict_neurocon(data: NeuroConPredictionInput):
         else "Control"
     )
 
+    saved_prediction = NeuroConPrediction(
+        patient_id=data.patient_id,
+        requested_by=current_user.id,
+        model_type=data.model_type,
+        age=data.age if data.model_type == "combined" else None,
+        sex=data.sex if data.model_type == "combined" else None,
+        mri_features=ordered_mri,
+        predicted_class=predicted_class,
+        predicted_label=predicted_label,
+        pd_probability=float(pd_probability),
+        control_probability=float(control_probability),
+    )
+
+    db.add(saved_prediction)
+    db.commit()
+    db.refresh(saved_prediction)
+
     return {
         "success": True,
         "project": "NEURAVIA",
         "dataset": "NeuroCon",
+        "patient_id": data.patient_id,
+        "prediction_id": saved_prediction.id,
+        "created_at": saved_prediction.created_at.isoformat(),
         "model_type": data.model_type,
         "task": "Cross-sectional PD versus control classification",
         "prediction": {
@@ -223,6 +259,46 @@ def predict_neurocon(data: NeuroConPredictionInput):
                 "Not intended for clinical diagnosis or treatment decisions."
             ),
         },
+    }
+
+
+# --------------------------------------------------
+# PATIENT-SPECIFIC PREDICTION HISTORY
+# --------------------------------------------------
+
+@router.get("/patients/{patient_id}/predictions")
+def get_patient_neurocon_predictions(
+    patient_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "doctor")),
+):
+    get_authorized_patient(patient_id, current_user, db)
+
+    predictions = db.scalars(
+        select(NeuroConPrediction)
+        .where(NeuroConPrediction.patient_id == patient_id)
+        .order_by(desc(NeuroConPrediction.created_at))
+    ).all()
+
+    return {
+        "success": True,
+        "patient_id": patient_id,
+        "count": len(predictions),
+        "predictions": [
+            {
+                "id": item.id,
+                "model_type": item.model_type,
+                "predicted_class": item.predicted_class,
+                "predicted_label": item.predicted_label,
+                "pd_probability": item.pd_probability,
+                "control_probability": item.control_probability,
+                "created_at": (
+                    item.created_at.isoformat()
+                    if item.created_at else None
+                ),
+            }
+            for item in predictions
+        ],
     }
 
 

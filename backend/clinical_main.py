@@ -3,6 +3,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
+from backend.database import Base, engine
+import backend.models  # Register SQLAlchemy models
 
 from src.clinical.prediction_engine import (
     predict_progression,
@@ -22,6 +24,9 @@ app = FastAPI(
     description="Research-only Parkinson's progression prediction API.",
     version="2.1.0",
 )
+@app.on_event("startup")
+def initialize_database():
+    Base.metadata.create_all(bind=engine)
 
 
 # --------------------------------------------------

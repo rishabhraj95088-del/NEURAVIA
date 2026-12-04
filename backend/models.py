@@ -197,3 +197,90 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
     )
+
+class MRIScan(Base):
+    """Database ownership and metadata for an uploaded MRI scan."""
+
+    __tablename__ = "mri_scans"
+
+    scan_id: Mapped[str] = mapped_column(
+        String(36), primary_key=True
+    )
+
+    patient_id: Mapped[int] = mapped_column(
+        ForeignKey("patient_profiles.id"),
+        nullable=False,
+        index=True,
+    )
+
+    uploaded_by: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False,
+        index=True,
+    )
+
+    filename: Mapped[str] = mapped_column(
+        String(255), nullable=False
+    )
+
+    file_path: Mapped[str] = mapped_column(
+        String(500), nullable=False
+    )
+
+    file_size_bytes: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )
+
+    status: Mapped[str] = mapped_column(
+        String(40),
+        nullable=False,
+        default="uploaded_not_analyzed",
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+
+
+class NeuroConPrediction(Base):
+    """Research-only NeuroCon prediction linked to a patient."""
+
+    __tablename__ = "neurocon_predictions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+
+    patient_id: Mapped[int] = mapped_column(
+        ForeignKey("patient_profiles.id"),
+        nullable=False,
+        index=True,
+    )
+
+    requested_by: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        nullable=False,
+        index=True,
+    )
+
+    model_type: Mapped[str] = mapped_column(String(20), nullable=False)
+
+    age: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    sex: Mapped[str | None] = mapped_column(String(1), nullable=True)
+
+    mri_features: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+    predicted_class: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    predicted_label: Mapped[str] = mapped_column(String(80), nullable=False)
+
+    pd_probability: Mapped[float] = mapped_column(Float, nullable=False)
+
+    control_probability: Mapped[float] = mapped_column(Float, nullable=False)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
