@@ -1046,41 +1046,7 @@ function Insights() {
         </div>
       </section>
 
-      <section className="panel methodology-panel">
-        <h3>Validation methodology</h3>
 
-        <div className="method-grid">
-          <div>
-            <span>Algorithm</span>
-            <strong>Ridge Regression</strong>
-          </div>
-
-          <div>
-            <span>Default features</span>
-            <strong>Baseline Part III total</strong>
-          </div>
-
-          <div>
-            <span>Validation</span>
-            <strong>GroupKFold</strong>
-          </div>
-
-          <div>
-            <span>Outer folds</span>
-            <strong>5</strong>
-          </div>
-
-          <div>
-            <span>24-month cohort</span>
-            <strong>106 participants</strong>
-          </div>
-
-          <div>
-            <span>36-month cohort</span>
-            <strong>86 participants</strong>
-          </div>
-        </div>
-      </section>
 
     </>
   )
