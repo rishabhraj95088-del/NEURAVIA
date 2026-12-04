@@ -308,17 +308,6 @@ function Dashboard({ apiStatus, onNavigate }) {
         </section>
       </div>
 
-      <div className="notice-card">
-        <AlertCircle size={19} />
-        <div>
-          <strong>Research interpretation notice</strong>
-          <p>
-            NEURAVIA estimates future MDS-UPDRS Part III scores using
-            baseline research data. Predictions are not diagnoses,
-            guaranteed outcomes, or treatment recommendations.
-          </p>
-        </div>
-      </div>
     </>
   )
 }
@@ -1093,19 +1082,6 @@ function Insights() {
         </div>
       </section>
 
-      <div className="notice-card">
-        <AlertCircle size={19} />
-        <div>
-          <strong>Interpreting model performance</strong>
-          <p>
-            Both models outperform the persistence benchmark in the
-            internal evaluation. However, their predictive performance
-            is modest and requires independent external validation.
-            A cohort-level MAE does not establish the expected error
-            for a particular participant.
-          </p>
-        </div>
-      </div>
     </>
   )
 }
@@ -2030,18 +2006,6 @@ function About({ modelInfo }) {
         </div>
       </section>
 
-      <div className="notice-card">
-        <ShieldCheck size={19} />
-        <div>
-          <strong>Research use only</strong>
-          <p>
-            NEURAVIA is an experimental research prototype. It is not
-            a medical device, diagnostic system, or substitute for
-            professional clinical assessment. Its estimates must not
-            be used to make treatment decisions.
-          </p>
-        </div>
-      </div>
     </>
   )
 }

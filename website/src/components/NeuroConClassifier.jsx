@@ -323,18 +323,6 @@ export default function NeuroConClassifier() {
         </div>
       </section>
 
-      <div className="notice-card">
-        <ShieldAlert size={19} />
-        <div>
-          <strong>Research use only</strong>
-          <p>
-            This model is experimental, has no independent external validation,
-            and must not be used for clinical diagnosis or treatment decisions.
-            It classifies cross-sectional PD versus control status; it does not
-            predict future disease progression.
-          </p>
-        </div>
-      </div>
 
       <div className="assessment-layout neurocon-layout">
         <section className="panel form-panel">
