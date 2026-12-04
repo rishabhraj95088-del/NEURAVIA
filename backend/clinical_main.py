@@ -11,11 +11,22 @@ from src.clinical.prediction_engine import (
     DEFAULT_MODEL,
 )
 
+# NeuroCon classifier API
+from backend.neurocon_prediction_api import (
+    router as neurocon_prediction_router,
+)
+
+
 app = FastAPI(
     title="NEURAVIA Clinical Prediction API",
     description="Research-only Parkinson's progression prediction API.",
     version="2.1.0",
 )
+
+
+# --------------------------------------------------
+# CORS CONFIGURATION
+# --------------------------------------------------
 
 app.add_middleware(
     CORSMiddleware,
@@ -27,6 +38,17 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
+
+# --------------------------------------------------
+# REGISTER API ROUTERS
+# --------------------------------------------------
+
+app.include_router(neurocon_prediction_router)
+
+
+# --------------------------------------------------
+# CLINICAL PROGRESSION REQUEST SCHEMA
+# --------------------------------------------------
 
 class PatientInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -40,24 +62,45 @@ class PatientInput(BaseModel):
     mseadlg: Optional[float] = Field(default=None, ge=0, le=100)
 
 
+# --------------------------------------------------
+# ROOT ENDPOINT
+# --------------------------------------------------
+
 @app.get("/")
 def root():
-    return {"project": "NEURAVIA", "status": "running", "version": "2.1.0"}
+    return {
+        "project": "NEURAVIA",
+        "status": "running",
+        "version": "2.1.0",
+    }
 
+
+# --------------------------------------------------
+# HEALTH CHECK
+# --------------------------------------------------
 
 @app.get("/health")
 def health():
     try:
         for horizon in SUPPORTED_HORIZONS:
             load_model(horizon, DEFAULT_MODEL)
+
         return {
             "status": "healthy",
             "model_loaded": True,
             "supported_horizons": list(SUPPORTED_HORIZONS),
         }
-    except Exception:
-        raise HTTPException(status_code=503, detail="Models unavailable")
 
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="Models unavailable",
+        )
+
+
+# --------------------------------------------------
+# CLINICAL MODEL INFORMATION
+# --------------------------------------------------
 
 @app.get("/model-info")
 def model_info():
@@ -71,8 +114,13 @@ def model_info():
     }
 
 
+# --------------------------------------------------
+# CLINICAL PROGRESSION PREDICTION
+# --------------------------------------------------
+
 @app.post("/predict")
 def predict(patient: PatientInput):
+
     patient_data = {
         "BASELINE_NP3TOT": patient.baseline_np3tot,
         "AGE_AT_VISIT": patient.age_at_visit,
@@ -103,9 +151,18 @@ def predict(patient: PatientInput):
                 "MAE is not an individual confidence interval.",
             ],
         }
+
     except HTTPException:
         raise
+
     except (ValueError, TypeError) as error:
-        raise HTTPException(status_code=422, detail=str(error))
+        raise HTTPException(
+            status_code=422,
+            detail=str(error),
+        )
+
     except Exception:
-        raise HTTPException(status_code=500, detail="Prediction failed.")
+        raise HTTPException(
+            status_code=500,
+            detail="Prediction failed.",
+        )
