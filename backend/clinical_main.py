@@ -4,6 +4,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
 from backend.database import Base, engine
+from backend.auth import router as auth_router
+from backend.patient_api import router as patient_router
 import backend.models  # Register SQLAlchemy models
 
 from src.clinical.prediction_engine import (
@@ -40,7 +42,7 @@ app.add_middleware(
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 
@@ -48,6 +50,8 @@ app.add_middleware(
 # REGISTER API ROUTERS
 # --------------------------------------------------
 
+app.include_router(auth_router)
+app.include_router(patient_router)
 app.include_router(neurocon_prediction_router)
 
 
