@@ -1936,41 +1936,7 @@ function About({ modelInfo }) {
         </section>
       </div>
 
-      <section className="panel methodology-panel">
-        <h3>Model configuration</h3>
-
-        <div className="method-grid">
-          <div>
-            <span>Dataset</span>
-            <strong>{modelInfo?.dataset || 'PPMI'}</strong>
-          </div>
-
-          <div>
-            <span>Algorithm</span>
-            <strong>{modelInfo?.algorithm || 'Ridge Regression'}</strong>
-          </div>
-
-          <div>
-            <span>Model version</span>
-            <strong>{modelInfo?.version || '2.0.0'}</strong>
-          </div>
-
-          <div>
-            <span>24-month cohort</span>
-            <strong>106 participants</strong>
-          </div>
-
-          <div>
-            <span>36-month cohort</span>
-            <strong>86 participants</strong>
-          </div>
-
-          <div>
-            <span>Prediction horizons</span>
-            <strong>24 and 36 months</strong>
-          </div>
-        </div>
-      </section>
+      
 
     </>
   )
