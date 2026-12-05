@@ -138,8 +138,8 @@ def register(data: RegisterRequest, db: Session = Depends(get_db)):
         email=email,
         password_hash=password_hasher.hash(data.password),
         role=role,
-        account_status="pending" if role == "doctor" else "active",
-        is_active=(role == "patient"),
+        account_status="active",
+        is_active=True,
     )
 
     db.add(user)
@@ -154,12 +154,15 @@ def register(data: RegisterRequest, db: Session = Depends(get_db)):
         )
     )
 
+    # Automatically authenticate newly registered patients and doctors.
+    token = create_access_token(user)
+
     db.commit()
 
-    return {
+    response = {
         "status": "success",
         "message": (
-            "Account created. Awaiting administrator approval."
+            "Doctor account created successfully."
             if role == "doctor"
             else "Patient account created successfully."
         ),
@@ -167,6 +170,21 @@ def register(data: RegisterRequest, db: Session = Depends(get_db)):
         "role": user.role,
         "account_status": user.account_status,
     }
+
+    if token:
+        response.update({
+            "access_token": token,
+            "token_type": "bearer",
+            "expires_in": ACCESS_TOKEN_MINUTES * 60,
+            "user": {
+                "id": user.id,
+                "full_name": user.full_name,
+                "email": user.email,
+                "role": user.role,
+            },
+        })
+
+    return response
 
 
 @router.post("/login")

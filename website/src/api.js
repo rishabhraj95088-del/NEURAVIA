@@ -110,10 +110,18 @@ export async function registerAccount(accountData) {
     body: JSON.stringify(accountData),
   });
 
-  return parseAPIResponse(
+  const result = await parseAPIResponse(
     response,
     'Account registration failed.'
   );
+
+  if (!result.access_token || !result.user) {
+    throw new Error('Registration succeeded, but the server did not return a login session.');
+  }
+
+  saveAccessToken(result.access_token);
+
+  return result;
 }
 
 export async function getCurrentUser() {

@@ -134,13 +134,13 @@ export default function PatientManagement() {
         requested_role: 'patient',
       })
 
+      // Registration now returns an authenticated session for both roles.
+      setUser(result.user)
       setAuthMode('login')
 
       setSuccess(
         result.message ||
-        (signupForm.requested_role === 'doctor'
-          ? 'Doctor registration submitted. Your account requires administrator approval.'
-          : 'Account created successfully. You can now sign in.')
+        'Account created successfully. You are now signed in.'
       )
     } catch (err) {
       setError(err.message)
@@ -428,7 +428,7 @@ export default function PatientManagement() {
 
             <div className="form-disclaimer">
               <ShieldCheck size={15} />
-              Doctor accounts require administrator approval.
+              Patient and doctor accounts are activated immediately after registration.
             </div>
           </form>
         )}
