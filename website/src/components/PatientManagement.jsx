@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
+import NeuroConClassifier from './NeuroConClassifier'
 import {
   login,
   registerAccount,
@@ -550,6 +551,10 @@ export default function PatientManagement() {
                   : 'Not available'}
               </strong>
             </div>
+          </div>
+
+          <div className="patient-neurocon-workspace">
+            <NeuroConClassifier patientId={selectedPatient.id} />
           </div>
         </section>
       ) : showRegistration ? (

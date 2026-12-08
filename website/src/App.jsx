@@ -1,6 +1,12 @@
 
 import { useEffect, useState } from 'react'
-import { apiFetch } from './api';
+import {
+  apiFetch,
+  uploadMRI,
+  startMRIProcessing,
+  getMRIScanResults,
+  getPatients,
+} from './api';
 import NeuroConClassifier from './components/NeuroConClassifier';
 import PatientManagement from './components/PatientManagement';
 import {
@@ -1061,11 +1067,42 @@ function Insights() {
 
 function MRIUploadPanel() {
   const [file, setFile] = useState(null)
+  const [patients, setPatients] = useState([])
+  const [selectedPatientId, setSelectedPatientId] = useState('')
+  const [patientsLoading, setPatientsLoading] = useState(true)
   const [scanId, setScanId] = useState('')
   const [processingStatus, setProcessingStatus] = useState('')
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadPatients() {
+      try {
+        const data = await getPatients()
+
+        if (!cancelled) {
+          setPatients(data.patients || [])
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || 'Unable to load patients.')
+        }
+      } finally {
+        if (!cancelled) {
+          setPatientsLoading(false)
+        }
+      }
+    }
+
+    loadPatients()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   async function handleUpload(event) {
     event.preventDefault()
@@ -1073,6 +1110,11 @@ function MRIUploadPanel() {
       setError(
         'MRI processing is currently unavailable on the deployed research platform.'
       )
+      return
+    }
+
+    if (!selectedPatientId) {
+      setError('Please select a patient first.')
       return
     }
 
@@ -1088,32 +1130,11 @@ function MRIUploadPanel() {
     setProcessingStatus('uploading')
 
     try {
-      const formData = new FormData()
-      formData.append('file', file)
-
-      const uploadResponse = await fetch('/api/mri/upload', {
-        method: 'POST',
-        body: formData,
-      })
-
-      const uploadData = await uploadResponse.json()
-
-      if (!uploadResponse.ok) {
-        throw new Error(uploadData.detail || 'MRI upload failed.')
-      }
+      const uploadData = await uploadMRI(file, selectedPatientId)
 
       setScanId(uploadData.scan_id)
 
-      const processResponse = await fetch(
-        `/api/mri/process/${uploadData.scan_id}`,
-        { method: 'POST' }
-      )
-
-      const processData = await processResponse.json()
-
-      if (!processResponse.ok) {
-        throw new Error(processData.detail || 'Could not start processing.')
-      }
+      await startMRIProcessing(uploadData.scan_id)
 
       setProcessingStatus('processing')
       setFile(null)
@@ -1126,20 +1147,32 @@ function MRIUploadPanel() {
     }
   }
 
+
   useEffect(() => {
     if (!scanId || processingStatus !== 'processing') return
 
     let cancelled = false
     let timer
+    let attempts = 0
+
+    const MAX_POLL_ATTEMPTS = 1500
+    const POLL_INTERVAL = 5000
 
     async function checkStatus() {
-      try {
-        const response = await fetch(`/api/mri/scans/${scanId}`)
-        const data = await response.json()
+      if (cancelled) return
 
-        if (!response.ok) {
-          throw new Error(data.detail || 'Unable to retrieve scan status.')
-        }
+      if (attempts >= MAX_POLL_ATTEMPTS) {
+        setProcessingStatus('failed')
+        setError(
+          'MRI processing timed out or its final status could not be confirmed. Check the backend logs before retrying.'
+        )
+        return
+      }
+
+      attempts += 1
+
+      try {
+        const data = await getMRIScanResults(scanId)
 
         if (cancelled) return
 
@@ -1149,6 +1182,7 @@ function MRIUploadPanel() {
         ) {
           setResult(data)
           setProcessingStatus('success')
+          setError('')
           return
         }
 
@@ -1158,13 +1192,17 @@ function MRIUploadPanel() {
           return
         }
 
-        timer = setTimeout(checkStatus, 5000)
-
+        setError('')
       } catch (err) {
-        if (!cancelled) {
-          setError(err.message)
-          timer = setTimeout(checkStatus, 5000)
-        }
+        if (cancelled) return
+
+        setError(
+          `Unable to check MRI processing status. Retrying automatically. ${err.message || ''}`
+        )
+      }
+
+      if (!cancelled) {
+        timer = setTimeout(checkStatus, POLL_INTERVAL)
       }
     }
 
@@ -1175,6 +1213,7 @@ function MRIUploadPanel() {
       clearTimeout(timer)
     }
   }, [scanId, processingStatus])
+
 
   const statusLabels = {
     uploading: 'Uploading MRI...',
@@ -1198,6 +1237,31 @@ function MRIUploadPanel() {
       </div>
 
       <form onSubmit={handleUpload} className="mri-upload-form">
+        <label htmlFor="mri-patient">Select patient</label>
+
+        <select
+          id="mri-patient"
+          value={selectedPatientId}
+          onChange={(event) => setSelectedPatientId(event.target.value)}
+          disabled={busy || patientsLoading || processingStatus === 'processing'}
+          required
+        >
+          <option value="">
+            {patientsLoading ? 'Loading patients...' : 'Choose a patient'}
+          </option>
+          {patients.map((patient) => (
+            <option key={patient.id} value={patient.id}>
+              {patient.patient_code} — {patient.full_name}
+            </option>
+          ))}
+        </select>
+
+        {!patientsLoading && patients.length === 0 && (
+          <p className="mri-selected-file">
+            No accessible patients found. Sign in with an authorized doctor or administrator account.
+          </p>
+        )}
+
         <label htmlFor="mri-file">
           Select structural MRI (.nii or .nii.gz)
         </label>
@@ -1218,7 +1282,14 @@ function MRIUploadPanel() {
 
         <button
           type="submit"
-          disabled={!file || busy || processingStatus === 'processing'}
+          disabled={
+            !file ||
+            !selectedPatientId ||
+            patientsLoading ||
+            patients.length === 0 ||
+            busy ||
+            processingStatus === 'processing'
+          }
         >
           {busy ? 'Uploading...' : 'Upload and process MRI'}
         </button>

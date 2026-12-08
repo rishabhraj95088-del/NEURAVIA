@@ -1,171 +1,173 @@
-from pathlib import Path
-from uuid import UUID
-from threading import Lock
-import json
-import subprocess
-import sys
-from datetime import datetime, timezone
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from backend.auth import require_roles
+from backend.database import get_db
+from backend.models import MRIProcessingJob, MRIScan
+from backend.patient_api import get_authorized_patient
+from backend.storage import object_exists
+
 
 router = APIRouter(prefix="/mri", tags=["MRI Processing"])
-
-ROOT_DIR = Path(__file__).resolve().parents[1]
-UPLOAD_DIR = ROOT_DIR / "dataset/uploads/mri"
-RESULTS_DIR = (
-    ROOT_DIR / "dataset/processed/imaging/mri/patient_uploads"
-)
-PROCESSING_SCRIPT = ROOT_DIR / "src/imaging/process_uploaded_mri.py"
-
-active_scans = set()
-scan_lock = Lock()
-
-
-def timestamp():
-    return datetime.now(timezone.utc).isoformat()
-
-
-def write_report(path: Path, report: dict):
-    temporary = path.with_suffix(".tmp.json")
-    temporary.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    temporary.replace(path)
-
-
-def run_mri_processing(scan_id: str):
-    output_dir = RESULTS_DIR / scan_id
-    report_path = output_dir / "processing_report.json"
-
-    try:
-        output_dir.mkdir(parents=True, exist_ok=True)
-
-        write_report(report_path, {
-            "scan_id": scan_id,
-            "status": "processing",
-            "analysis_status": "processing",
-            "started_at": timestamp(),
-            "pipeline": "N4 + FreeSurfer SynthSeg",
-        })
-
-        result = subprocess.run(
-            [
-                sys.executable,
-                str(PROCESSING_SCRIPT),
-                "--scan-id",
-                scan_id,
-            ],
-            cwd=str(ROOT_DIR),
-            capture_output=True,
-            text=True,
-            timeout=7200,
-            check=False,
-        )
-
-        if result.returncode != 0:
-            existing = {}
-
-            if report_path.is_file():
-                try:
-                    existing = json.loads(
-                        report_path.read_text(encoding="utf-8")
-                    )
-                except (ValueError, OSError):
-                    pass
-
-            if existing.get("status") != "failed":
-                write_report(report_path, {
-                    "scan_id": scan_id,
-                    "status": "failed",
-                    "analysis_status": "processing_failed",
-                    "error": (
-                        result.stderr[-3000:]
-                        or result.stdout[-3000:]
-                        or "MRI processing failed."
-                    ),
-                    "finished_at": timestamp(),
-                })
-
-            return
-
-        report = json.loads(report_path.read_text(encoding="utf-8"))
-
-        if report.get("status") != "success":
-            raise RuntimeError("Processing finished without a success report.")
-
-    except Exception as exc:
-        write_report(report_path, {
-            "scan_id": scan_id,
-            "status": "failed",
-            "analysis_status": "processing_failed",
-            "error": str(exc)[:3000],
-            "finished_at": timestamp(),
-        })
-
-    finally:
-        with scan_lock:
-            active_scans.discard(scan_id)
 
 
 @router.post("/process/{scan_id}", status_code=202)
 def start_mri_processing(
     scan_id: str,
-    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    current_user=Depends(require_roles("admin", "doctor")),
 ):
+    # Validate scan identifier.
     try:
-        scan_id = str(UUID(scan_id))
+        safe_scan_id = str(UUID(scan_id))
     except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid scan ID.")
-
-    candidates = [
-        UPLOAD_DIR / f"{scan_id}.nii",
-        UPLOAD_DIR / f"{scan_id}.nii.gz",
-    ]
-
-    if sum(path.is_file() for path in candidates) != 1:
         raise HTTPException(
-            status_code=404,
-            detail="Uploaded MRI scan not found.",
+            status_code=400,
+            detail="Invalid scan ID.",
         )
 
-    output_dir = RESULTS_DIR / scan_id
-    report_path = output_dir / "processing_report.json"
+    # Find MRI record.
+    scan = db.get(MRIScan, safe_scan_id)
 
-    with scan_lock:
-        if scan_id in active_scans:
+    if scan is None:
+        raise HTTPException(
+            status_code=404,
+            detail="MRI scan not found.",
+        )
+
+    # Preserve existing patient authorization.
+    get_authorized_patient(
+        scan.patient_id,
+        current_user,
+        db,
+    )
+
+    # Validate the expected private B2 object key.
+    allowed_keys = {
+        f"mri/uploads/{safe_scan_id}.nii",
+        f"mri/uploads/{safe_scan_id}.nii.gz",
+    }
+
+    if scan.file_path not in allowed_keys:
+        raise HTTPException(
+            status_code=422,
+            detail="MRI storage reference is invalid.",
+        )
+
+    # Verify that the original MRI exists in B2.
+    try:
+        if not object_exists(scan.file_path):
             raise HTTPException(
-                status_code=409,
-                detail="MRI processing is already running.",
+                status_code=404,
+                detail="Uploaded MRI object not found in storage.",
             )
 
-        if report_path.is_file():
-            try:
-                existing = json.loads(
-                    report_path.read_text(encoding="utf-8")
-                )
-            except (ValueError, OSError):
-                existing = {}
+    except HTTPException:
+        raise
 
-            if existing.get("status") == "success":
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="MRI storage is temporarily unavailable.",
+        )
+
+    try:
+        # Lock the scan record while checking/creating its job.
+        locked_scan = db.scalar(
+            select(MRIScan)
+            .where(MRIScan.scan_id == safe_scan_id)
+            .with_for_update()
+        )
+
+        if locked_scan is None:
+            raise HTTPException(
+                status_code=404,
+                detail="MRI scan not found.",
+            )
+
+        existing_job = db.scalar(
+            select(MRIProcessingJob)
+            .where(MRIProcessingJob.scan_id == safe_scan_id)
+        )
+
+        if existing_job is not None:
+            if existing_job.status in ("queued", "running"):
+                raise HTTPException(
+                    status_code=409,
+                    detail="MRI processing is already queued or running.",
+                )
+
+            if existing_job.status == "succeeded":
                 raise HTTPException(
                     status_code=409,
                     detail="MRI processing has already completed.",
                 )
 
-            if existing.get("status") == "processing":
+            if existing_job.status == "failed":
                 raise HTTPException(
                     status_code=409,
-                    detail="MRI processing is already in progress.",
+                    detail=(
+                        "MRI processing exhausted its retries. "
+                        "Manual retry administration is required."
+                    ),
                 )
 
-        active_scans.add(scan_id)
+            raise HTTPException(
+                status_code=409,
+                detail="MRI job has an unsupported state.",
+            )
 
-        background_tasks.add_task(
-            run_mri_processing,
-            scan_id,
+        if locked_scan.status == "success":
+            raise HTTPException(
+                status_code=409,
+                detail="MRI processing has already completed.",
+            )
+
+        job_id = str(uuid4())
+
+        job = MRIProcessingJob(
+            job_id=job_id,
+            scan_id=safe_scan_id,
+            status="queued",
+            attempt_count=0,
+            max_attempts=3,
+            output_prefix=f"mri/results/{safe_scan_id}",
         )
 
-    return {
-        "status": "accepted",
-        "scan_id": scan_id,
-        "analysis_status": "queued",
-        "message": "MRI processing has been queued.",
-    }
+        db.add(job)
+        locked_scan.status = "queued"
+
+        db.commit()
+
+        return {
+            "status": "accepted",
+            "job_id": job_id,
+            "scan_id": safe_scan_id,
+            "analysis_status": "queued",
+            "message": (
+                "MRI processing has been added to the durable queue. "
+                "A registered worker will process it."
+            ),
+        }
+
+    except HTTPException:
+        db.rollback()
+        raise
+
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="An MRI processing job already exists.",
+        )
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to queue MRI processing.",
+        )

@@ -226,6 +226,29 @@ export async function predictNeuroCon(payload) {
   return result;
 }
 
+export async function getPatientNeuroConPredictions(patientId) {
+  if (!patientId) {
+    throw new Error('A patient ID is required to retrieve prediction history.');
+  }
+
+  const response = await apiFetch(
+    `/neurocon/patients/${encodeURIComponent(patientId)}/predictions`
+  );
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    const detail = result.detail;
+    throw new Error(
+      typeof detail === 'string'
+        ? detail
+        : detail?.message || 'Unable to retrieve patient prediction history.'
+    );
+  }
+
+  return result;
+}
+
 // ==========================================
 // MRI UPLOAD AND PROCESSING API
 // ==========================================
@@ -244,9 +267,18 @@ async function parseMRIResponse(response, fallbackMessage) {
   return result;
 }
 
-export async function uploadMRI(file) {
+export async function uploadMRI(file, patientId) {
+  if (!file) {
+    throw new Error('Please select an MRI file.');
+  }
+
+  if (!patientId) {
+    throw new Error('Please select a patient.');
+  }
+
   const formData = new FormData();
   formData.append('file', file);
+  formData.append('patient_id', String(patientId));
 
   const response = await apiFetch('/mri/upload', {
     method: 'POST',

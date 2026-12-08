@@ -20,6 +20,12 @@ from backend.neurocon_prediction_api import (
     router as neurocon_prediction_router,
 )
 
+# MRI upload, processing, results, and worker APIs
+from backend.mri_upload import router as mri_upload_router
+from backend.mri_process_api import router as mri_process_router
+from backend.mri_scan_api import router as mri_scan_router
+from backend.mri_worker_api import router as mri_worker_router
+
 
 app = FastAPI(
     title="NEURAVIA Clinical Prediction API",
@@ -53,6 +59,10 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(patient_router)
 app.include_router(neurocon_prediction_router)
+app.include_router(mri_upload_router)
+app.include_router(mri_process_router)
+app.include_router(mri_scan_router)
+app.include_router(mri_worker_router)
 
 
 # --------------------------------------------------

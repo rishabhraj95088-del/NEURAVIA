@@ -9,6 +9,7 @@ import {
 
 import {
   getNeuroConModelInfo,
+  getPatientNeuroConPredictions,
   predictNeuroCon,
   uploadMRI,
   startMRIProcessing,
@@ -23,7 +24,7 @@ const formatFeatureName = (feature) =>
     .replace(/_normalized$/, '')
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-export default function NeuroConClassifier() {
+export default function NeuroConClassifier({ patientId }) {
   const [modelInfo, setModelInfo] = useState(null);
   const [modelType, setModelType] = useState('combined');
   const [age, setAge] = useState('');
@@ -36,6 +37,9 @@ export default function NeuroConClassifier() {
   const [predicting, setPredicting] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+  const [predictionHistory, setPredictionHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -65,6 +69,48 @@ export default function NeuroConClassifier() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!patientId) {
+      setPredictionHistory([]);
+      return undefined;
+    }
+
+    let active = true;
+    setHistoryLoading(true);
+    setHistoryError('');
+
+    getPatientNeuroConPredictions(patientId)
+      .then((response) => {
+        if (active) {
+          setPredictionHistory(response.predictions ?? []);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setHistoryError(err.message || 'Unable to load prediction history.');
+        }
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [patientId]);
+
+  const refreshPredictionHistory = async () => {
+    if (!patientId) return;
+
+    try {
+      const response = await getPatientNeuroConPredictions(patientId);
+      setPredictionHistory(response.predictions ?? []);
+      setHistoryError('');
+    } catch (err) {
+      setHistoryError(err.message || 'Unable to refresh prediction history.');
+    }
+  };
+
   const handleFeatureChange = (feature, value) => {
     setFeatures((previous) => ({
       ...previous,
@@ -76,6 +122,19 @@ export default function NeuroConClassifier() {
 
   const handleAutomaticMRIAnalysis = async () => {
     setError('');
+
+    if (import.meta.env.PROD) {
+      setError(
+        'Automatic MRI processing is currently unavailable on the deployed research platform.'
+      );
+      setUploadStatus('');
+      return;
+    }
+
+    if (!patientId) {
+      setError('Open a patient profile before uploading an MRI or running a patient-linked classification.');
+      return;
+    }
     setResult(null);
     setUploadStatus('');
 
@@ -115,7 +174,7 @@ export default function NeuroConClassifier() {
     try {
       setUploadStatus('Uploading MRI scan...');
 
-      const uploaded = await uploadMRI(uploadFile);
+      const uploaded = await uploadMRI(uploadFile, patientId);
 
       if (!uploaded.scan_id) {
         throw new Error('Upload completed without a scan ID.');
@@ -136,7 +195,6 @@ export default function NeuroConClassifier() {
         await wait(5000);
 
         scanResults = await getMRIScanResults(uploaded.scan_id);
-
         if (scanResults.analysis_status === 'processing_failed') {
           throw new Error(
             scanResults.message || 'MRI processing failed.'
@@ -147,11 +205,16 @@ export default function NeuroConClassifier() {
           break;
         }
 
-        if (
-          scanResults.analysis_status !== 'processing' &&
-          scanResults.analysis_status !== 'uploaded_not_analyzed'
-        ) {
-          throw new Error('Unexpected MRI processing status.');
+        const pendingStatuses = [
+          'queued',
+          'processing',
+          'uploaded_not_analyzed',
+        ];
+
+        if (!pendingStatuses.includes(scanResults.analysis_status)) {
+          throw new Error(
+            `Unexpected MRI processing status: ${scanResults.analysis_status}`
+          );
         }
       }
 
@@ -187,6 +250,7 @@ export default function NeuroConClassifier() {
       setUploadStatus('MRI processing completed. Running classification...');
 
       const payload = {
+        patient_id: Number(patientId),
         model_type: modelType,
         mri_features: mriFeatures,
       };
@@ -199,6 +263,7 @@ export default function NeuroConClassifier() {
       const prediction = await predictNeuroCon(payload);
 
       setResult(prediction);
+      await refreshPredictionHistory();
       setUploadStatus(
         'Automatic MRI processing and classification completed.'
       );
@@ -213,6 +278,11 @@ export default function NeuroConClassifier() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
+
+    if (!patientId) {
+      setError('Open a patient profile before running a patient-linked classification.');
+      return;
+    }
     setResult(null);
 
     if (!modelInfo?.mri_features?.length) {
@@ -262,6 +332,7 @@ export default function NeuroConClassifier() {
     }
 
     const payload = {
+      patient_id: Number(patientId),
       model_type: modelType,
       mri_features: mriFeatures,
     };
@@ -276,6 +347,7 @@ export default function NeuroConClassifier() {
     try {
       const prediction = await predictNeuroCon(payload);
       setResult(prediction);
+      await refreshPredictionHistory();
     } catch (err) {
       setError(err.message || 'Prediction failed. Please try again.');
     } finally {
@@ -601,6 +673,69 @@ export default function NeuroConClassifier() {
             </>
           )}
         </section>
+
+        {patientId && (
+          <section className="panel neurocon-history">
+            <div className="section-heading">
+              <div>
+                <div className="eyebrow">PATIENT RECORD</div>
+                <h2>Prediction History</h2>
+                <p>Saved NeuroCon classifications for this patient.</p>
+              </div>
+              <span className="history-count">
+                {predictionHistory.length} record(s)
+              </span>
+            </div>
+
+            {historyLoading ? (
+              <div className="mri-loading">
+                <LoaderCircle className="spin" size={18} />
+                Loading prediction history...
+              </div>
+            ) : historyError ? (
+              <div className="form-error">
+                <AlertCircle size={16} />
+                {historyError}
+              </div>
+            ) : predictionHistory.length === 0 ? (
+              <div className="empty-result">
+                <BrainCircuit size={26} />
+                <h3>No previous predictions</h3>
+                <p>Completed patient-linked classifications will appear here.</p>
+              </div>
+            ) : (
+              <div className="neurocon-history-list">
+                {predictionHistory.map((item) => (
+                  <article className="neurocon-history-item" key={item.id}>
+                    <div className="neurocon-history-main">
+                      <strong>{item.predicted_label}</strong>
+                      <span>
+                        {item.model_type === 'combined'
+                          ? 'MRI + demographics'
+                          : 'MRI only'}
+                      </span>
+                    </div>
+
+                    <div className="neurocon-history-probabilities">
+                      <span>
+                        PD: {(Number(item.pd_probability) * 100).toFixed(1)}%
+                      </span>
+                      <span>
+                        Control: {(Number(item.control_probability) * 100).toFixed(1)}%
+                      </span>
+                    </div>
+
+                    <time>
+                      {item.created_at
+                        ? new Date(item.created_at).toLocaleString()
+                        : 'Date unavailable'}
+                    </time>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </>
   );

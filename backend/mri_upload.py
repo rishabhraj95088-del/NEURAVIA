@@ -1,17 +1,29 @@
+
 from pathlib import Path
 from uuid import uuid4
 import gzip
-import os
+import tempfile
 
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import (
+    APIRouter,
+    UploadFile,
+    File,
+    Form,
+    HTTPException,
+    Depends,
+)
+from sqlalchemy.orm import Session
+
+from backend.auth import require_roles
+from backend.database import get_db
+from backend.models import MRIScan
+from backend.patient_api import get_authorized_patient
+from backend.storage import upload_file
 
 router = APIRouter(prefix="/mri", tags=["MRI Upload"])
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
-UPLOAD_DIR = ROOT_DIR / "dataset" / "uploads" / "mri"
-
-MAX_FILE_SIZE = 100 * 1024 * 1024  # 100 MB
-CHUNK_SIZE = 1024 * 1024  # 1 MB
+MAX_FILE_SIZE = 100 * 1024 * 1024
+CHUNK_SIZE = 1024 * 1024
 
 
 def validate_nifti(path: Path, compressed: bool):
@@ -37,7 +49,14 @@ def validate_nifti(path: Path, compressed: bool):
 
 
 @router.post("/upload")
-async def upload_mri(file: UploadFile = File(...)):
+async def upload_mri(
+    patient_id: int = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user=Depends(require_roles("admin", "doctor")),
+):
+    get_authorized_patient(patient_id, current_user, db)
+
     original_name = Path(file.filename or "").name
     lower_name = original_name.lower()
 
@@ -53,16 +72,23 @@ async def upload_mri(file: UploadFile = File(...)):
             detail="Only .nii and .nii.gz MRI files are accepted.",
         )
 
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-
     scan_id = str(uuid4())
-    destination = UPLOAD_DIR / f"{scan_id}{extension}"
-    temporary = UPLOAD_DIR / f"{scan_id}.part"
+    filename = f"{scan_id}{extension}"
+    object_key = f"mri/uploads/{filename}"
 
-    total_size = 0
+    temporary_path = None
 
     try:
-        with temporary.open("wb") as output:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            suffix=extension,
+            prefix=f"neuravia_{scan_id}_",
+            delete=False,
+        ) as output:
+            temporary_path = Path(output.name)
+
+            total_size = 0
+
             while True:
                 chunk = await file.read(CHUNK_SIZE)
 
@@ -85,31 +111,49 @@ async def upload_mri(file: UploadFile = File(...)):
                 detail="Uploaded MRI file is empty.",
             )
 
-        validate_nifti(temporary, compressed)
+        validate_nifti(temporary_path, compressed)
 
-        os.replace(temporary, destination)
+        # Upload the validated MRI to private Backblaze B2 storage.
+        upload_file(temporary_path, object_key)
+
+        scan = MRIScan(
+            scan_id=scan_id,
+            patient_id=patient_id,
+            uploaded_by=current_user.id,
+            filename=filename,
+            file_path=object_key,
+            file_size_bytes=total_size,
+            status="uploaded_not_analyzed",
+        )
+
+        db.add(scan)
+        db.commit()
 
         return {
             "status": "success",
             "scan_id": scan_id,
-            "filename": destination.name,
+            "patient_id": patient_id,
+            "filename": filename,
             "file_size_bytes": total_size,
             "format": extension,
             "analysis_status": "uploaded_not_analyzed",
             "message": (
-                "MRI scan uploaded and passed basic NIfTI validation. "
-                "No clinical analysis or progression prediction has "
-                "been performed."
+                "MRI scan uploaded, validated and stored securely. "
+                "No clinical analysis or progression prediction "
+                "has been performed."
             ),
         }
 
     except HTTPException:
+        db.rollback()
         raise
 
     except ValueError as error:
+        db.rollback()
         raise HTTPException(status_code=422, detail=str(error))
 
     except Exception:
+        db.rollback()
         raise HTTPException(
             status_code=500,
             detail="MRI upload failed. Check backend logs.",
@@ -117,5 +161,6 @@ async def upload_mri(file: UploadFile = File(...)):
 
     finally:
         await file.close()
-        if temporary.exists():
-            temporary.unlink()
+
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)

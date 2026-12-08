@@ -284,3 +284,98 @@ class NeuroConPrediction(Base):
         default=utc_now,
         nullable=False,
     )
+
+
+class MRIProcessingJob(Base):
+    """Persistent job queue for distributed MRI processing."""
+
+    __tablename__ = "mri_processing_jobs"
+
+    job_id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+    )
+
+    scan_id: Mapped[str] = mapped_column(
+        ForeignKey("mri_scans.scan_id"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+
+    status: Mapped[str] = mapped_column(
+        String(30),
+        nullable=False,
+        default="queued",
+        index=True,
+    )
+
+    attempt_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+    )
+
+    max_attempts: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=3,
+    )
+
+    locked_by: Mapped[str | None] = mapped_column(
+        String(120),
+        nullable=True,
+    )
+
+    lease_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    lease_token: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
+    )
+
+    output_prefix: Mapped[str] = mapped_column(
+        String(500),
+        nullable=False,
+    )
+
+    next_retry_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    result_prefix: Mapped[str | None] = mapped_column(
+        String(500),
+        nullable=True,
+    )
+
+    last_error: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        onupdate=utc_now,
+        nullable=False,
+    )
+
+    started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )

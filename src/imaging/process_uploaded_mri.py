@@ -74,13 +74,14 @@ def validate_image(path: Path, reference: Path | None = None):
     return image
 
 
-def run_command(command, timeout=1800):
+def run_command(command, timeout=1800, env=None):
     result = subprocess.run(
         command,
         capture_output=True,
         text=True,
         timeout=timeout,
         check=False,
+        env=env,
     )
 
     if result.returncode != 0:
@@ -90,28 +91,38 @@ def run_command(command, timeout=1800):
         )
 
 
-def process(scan_id: str):
+def process(scan_id: str, input_path=None, output_dir=None):
     if not scan_id or Path(scan_id).name != scan_id:
         raise ValueError("Invalid scan ID")
 
     if not all(c.isalnum() or c == "-" for c in scan_id):
         raise ValueError("Invalid scan ID characters")
 
-    candidates = [
-        UPLOAD_DIR / f"{scan_id}.nii.gz",
-        UPLOAD_DIR / f"{scan_id}.nii",
-    ]
+    if input_path is not None:
+        source = Path(input_path).resolve()
 
-    existing = [p for p in candidates if p.is_file()]
+        if not source.is_file():
+            raise FileNotFoundError(f"MRI input not found: {source}")
+    else:
+        candidates = [
+            UPLOAD_DIR / f"{scan_id}.nii.gz",
+            UPLOAD_DIR / f"{scan_id}.nii",
+        ]
 
-    if len(existing) != 1:
-        raise FileNotFoundError("Expected exactly one uploaded MRI")
+        existing = [p for p in candidates if p.is_file()]
 
-    source = existing[0]
+        if len(existing) != 1:
+            raise FileNotFoundError("Expected exactly one uploaded MRI")
+
+        source = existing[0]
 
     validate_image(source)
 
-    output = OUTPUT_ROOT / scan_id
+    output = (
+        Path(output_dir).resolve()
+        if output_dir is not None
+        else OUTPUT_ROOT / scan_id
+    )
     output.mkdir(parents=True, exist_ok=True)
 
     corrected = output / "t1w_n4.nii.gz"
@@ -160,7 +171,7 @@ def process(scan_id: str):
             "-s", "4",
             "-b", "[180]",
             "-c", "[50x50x30x20,0.0000001]",
-        ])
+        ], env=env)
 
         validate_image(temp_corrected, source)
         validate_image(temp_biasfield, source)
@@ -173,6 +184,7 @@ def process(scan_id: str):
         run_command([
             "apptainer", "exec",
             "--bind", f"{ROOT}:{ROOT}",
+            "--bind", f"{output}:{output}",
             "--pwd", str(ROOT),
             str(CONTAINER),
             "mri_synthseg",
@@ -183,7 +195,7 @@ def process(scan_id: str):
             "--threads", "1",
             "--cpu",
             "--fast",
-        ], timeout=3600)
+        ], timeout=3600, env=env)
 
         validate_image(temp_segmentation, corrected)
 
@@ -282,6 +294,12 @@ def process(scan_id: str):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--scan-id", required=True)
+    parser.add_argument("--input", default=None)
+    parser.add_argument("--output-dir", default=None)
     args = parser.parse_args()
 
-    process(args.scan_id)
+    process(
+        args.scan_id,
+        input_path=args.input,
+        output_dir=args.output_dir,
+    )
