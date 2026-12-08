@@ -123,14 +123,6 @@ export default function NeuroConClassifier({ patientId }) {
   const handleAutomaticMRIAnalysis = async () => {
     setError('');
 
-    if (import.meta.env.PROD) {
-      setError(
-        'Automatic MRI processing is currently unavailable on the deployed research platform.'
-      );
-      setUploadStatus('');
-      return;
-    }
-
     if (!patientId) {
       setError('Open a patient profile before uploading an MRI or running a patient-linked classification.');
       return;

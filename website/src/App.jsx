@@ -1106,13 +1106,6 @@ function MRIUploadPanel() {
 
   async function handleUpload(event) {
     event.preventDefault()
-    if (import.meta.env.PROD) {
-      setError(
-        'MRI processing is currently unavailable on the deployed research platform.'
-      )
-      return
-    }
-
     if (!selectedPatientId) {
       setError('Please select a patient first.')
       return
